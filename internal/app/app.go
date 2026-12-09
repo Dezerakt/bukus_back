@@ -2,6 +2,7 @@
 package app
 
 import (
+	minioPkg "bukus/pkg/minio"
 	"fmt"
 	"os"
 	"os/signal"
@@ -10,6 +11,7 @@ import (
 	"bukus/config"
 	"bukus/internal/controller/restapi"
 	persistBookRepo "bukus/internal/repo/persistent/book"
+	persistBookStorage "bukus/internal/repo/persistent/storage"
 	persistUserRepo "bukus/internal/repo/persistent/user"
 	"bukus/internal/usecase"
 	authUC "bukus/internal/usecase/auth"
@@ -29,15 +31,16 @@ type servers struct {
 	http *httpserver.Server
 }
 
-func initUseCases(cfg *config.Config, pg *postgres.Postgres) useCases {
+func initUseCases(cfg *config.Config, pg *postgres.Postgres, minioClient *minioPkg.Minio) useCases {
 	bookRepo := persistBookRepo.New(pg)
+	bookStorage := persistBookStorage.New(minioClient)
 	userRepo := persistUserRepo.New(pg)
 
 	jwtAccess := jwt.New(cfg.JWT.Secret, cfg.JWT.AccessTokenExpiry)
 	jwtRefresh := jwt.New(cfg.JWT.RefreshSecret, cfg.JWT.RefreshTokenExpiry)
 
 	return useCases{
-		book: bookUC.New(bookRepo),
+		book: bookUC.New(bookRepo, bookStorage),
 		auth: authUC.New(userRepo, jwtAccess, jwtRefresh),
 	}
 }
@@ -91,7 +94,12 @@ func Run(cfg *config.Config) {
 	}
 	defer pg.Close()
 
-	uc := initUseCases(cfg, pg)
+	minioClient, err := minioPkg.New(cfg.Minio)
+	if err != nil {
+		l.Fatal(fmt.Errorf("app - Run - minio.New: %w", err))
+	}
+
+	uc := initUseCases(cfg, pg, minioClient)
 	s := initServers(cfg, uc, l)
 	s.startServers()
 	s.waitForShutdown(l)

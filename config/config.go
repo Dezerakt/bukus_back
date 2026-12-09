@@ -16,12 +16,21 @@ type (
 		JWT     jwt
 		Metrics metrics
 		Swagger swagger
+		Minio   Minio
 	}
 
 	// App -.
 	app struct {
 		Name    string `env:"APP_NAME,required"`
 		Version string `env:"APP_VERSION,required"`
+		Debug   bool   `env:"APP_DEBUG" envDefault:"false"`
+	}
+
+	Minio struct {
+		Endpoint        string `env:"MINIO_ENDPOINT,required"`
+		AccessKeyID     string `env:"MINIO_ACCESS_KEY_ID,required"`
+		SecretAccessKey string `env:"MINIO_SECRET_ACCESS_KEY,required"`
+		BucketName      string `env:"MINIO_BUCKET_NAME,required"`
 	}
 
 	// HTTP -.
@@ -62,6 +71,10 @@ type (
 
 var config *Config
 
+func IsDebug() bool {
+	return config.App.Debug
+}
+
 // NewConfig returns app config.
 func NewConfig() (*Config, error) {
 	if config != nil {
@@ -72,6 +85,8 @@ func NewConfig() (*Config, error) {
 	if err := env.Parse(cfg); err != nil {
 		return nil, fmt.Errorf("config error: %w", err)
 	}
+
+	config = cfg
 
 	return cfg, nil
 }

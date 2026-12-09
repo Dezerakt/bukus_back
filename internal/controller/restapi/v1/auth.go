@@ -15,24 +15,24 @@ func (obj *V1) register(ctx fiber.Ctx) error {
 
 	if err := ctx.Bind().Body(&body); err != nil {
 		obj.l.Error(err, "restapi - v1 - register - bind")
-		return errorResponse(ctx, http.StatusBadRequest, "invalid request body")
+		return response.Error(ctx, http.StatusBadRequest, "invalid request body")
 	}
 
 	if err := obj.v.Struct(body); err != nil {
-		return errorResponse(ctx, http.StatusBadRequest, "validation failed: "+err.Error())
+		return response.Error(ctx, http.StatusBadRequest, "validation failed: "+err.Error())
 	}
 
 	err := obj.authUC.Register(ctx.RequestCtx(), body.Email, body.Password)
 	if err != nil {
 		if errors.Is(err, auth.ErrUserAlreadyExists) {
-			return errorResponse(ctx, http.StatusConflict, "user already exists")
+			return response.Error(ctx, http.StatusConflict, "user already exists")
 		}
 
 		obj.l.Error(err, "restapi - v1 - register")
-		return errorResponse(ctx, http.StatusInternalServerError, "failed to register")
+		return response.Error(ctx, http.StatusInternalServerError, "failed to register")
 	}
 
-	return ctx.Status(http.StatusCreated).JSON(nil)
+	return response.Result(ctx, nil)
 }
 
 func (obj *V1) login(ctx fiber.Ctx) error {
@@ -40,24 +40,24 @@ func (obj *V1) login(ctx fiber.Ctx) error {
 
 	if err := ctx.Bind().Body(&body); err != nil {
 		obj.l.Error(err, "restapi - v1 - login - bind")
-		return errorResponse(ctx, http.StatusBadRequest, "invalid request body")
+		return response.Error(ctx, http.StatusBadRequest, "invalid request body")
 	}
 
 	if err := obj.v.Struct(body); err != nil {
-		return errorResponse(ctx, http.StatusBadRequest, "validation failed: "+err.Error())
+		return response.Error(ctx, http.StatusBadRequest, "validation failed: "+err.Error())
 	}
 
 	accessToken, refreshToken, err := obj.authUC.Login(ctx.RequestCtx(), body.Email, body.Password)
 	if err != nil {
 		if errors.Is(err, auth.ErrInvalidCredentials) {
-			return errorResponse(ctx, http.StatusUnauthorized, "invalid email or password")
+			return response.Error(ctx, http.StatusUnauthorized, "invalid email or password")
 		}
 
 		obj.l.Error(err, "restapi - v1 - login")
-		return errorResponse(ctx, http.StatusInternalServerError, "failed to login")
+		return response.Error(ctx, http.StatusInternalServerError, "failed to login")
 	}
 
-	return ctx.Status(http.StatusOK).JSON(response.Tokens{
+	return response.Result(ctx, response.Tokens{
 		AccessToken:  accessToken,
 		RefreshToken: refreshToken,
 	})
@@ -68,24 +68,24 @@ func (obj *V1) refresh(ctx fiber.Ctx) error {
 
 	if err := ctx.Bind().Body(&body); err != nil {
 		obj.l.Error(err, "restapi - v1 - refresh - bind")
-		return errorResponse(ctx, http.StatusBadRequest, "invalid request body")
+		return response.Error(ctx, http.StatusBadRequest, "invalid request body")
 	}
 
 	if err := obj.v.Struct(body); err != nil {
-		return errorResponse(ctx, http.StatusBadRequest, "validation failed: "+err.Error())
+		return response.Error(ctx, http.StatusBadRequest, "validation failed: "+err.Error())
 	}
 
 	accessToken, refreshToken, err := obj.authUC.Refresh(ctx.RequestCtx(), body.RefreshToken)
 	if err != nil {
 		if errors.Is(err, auth.ErrInvalidToken) {
-			return errorResponse(ctx, http.StatusUnauthorized, "invalid refresh token")
+			return response.Error(ctx, http.StatusUnauthorized, "invalid refresh token")
 		}
 
 		obj.l.Error(err, "restapi - v1 - refresh")
-		return errorResponse(ctx, http.StatusInternalServerError, "failed to refresh token")
+		return response.Error(ctx, http.StatusInternalServerError, "failed to refresh token")
 	}
 
-	return ctx.Status(http.StatusOK).JSON(response.Tokens{
+	return response.Result(ctx, response.Tokens{
 		AccessToken:  accessToken,
 		RefreshToken: refreshToken,
 	})

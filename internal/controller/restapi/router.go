@@ -19,6 +19,7 @@ func NewRouter(app *fiber.App, cfg *config.Config, b usecase.Book, a usecase.Aut
 	app.Use(middleware.CORS())
 	app.Use(middleware.Logger(l))
 	app.Use(middleware.Recovery(l))
+	app.Use(middleware.SessionCreation())
 
 	// K8s probe
 	app.Get("/healthz", func(ctx fiber.Ctx) error {

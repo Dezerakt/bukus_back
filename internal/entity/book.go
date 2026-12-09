@@ -1,11 +1,17 @@
 package entity
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 type Book struct {
-	ID        string
-	Name      string
-	UserID    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID          string
+	FileUUID    uuid.UUID
+	Name        string
+	UserID      string
+	CurrentPage int
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }

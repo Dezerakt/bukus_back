@@ -5,8 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/gofiber/fiber/v3"
 	"time"
+
+	"github.com/gofiber/fiber/v3"
 
 	"golang.org/x/sync/errgroup"
 )
@@ -57,10 +58,12 @@ func New(l logger.Interface, opts ...Option) *Server {
 	}
 
 	app := fiber.New(fiber.Config{
-		ReadTimeout:  s.readTimeout,
-		WriteTimeout: s.writeTimeout,
-		JSONDecoder:  json.Unmarshal,
-		JSONEncoder:  json.Marshal,
+		ReadTimeout:       s.readTimeout,
+		WriteTimeout:      s.writeTimeout,
+		JSONDecoder:       json.Unmarshal,
+		JSONEncoder:       json.Marshal,
+		BodyLimit:         20 * 1024 * 1024,
+		StreamRequestBody: true,
 	})
 
 	s.App = app

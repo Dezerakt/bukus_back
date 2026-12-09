@@ -3,10 +3,11 @@ package middleware
 import (
 	"bukus/pkg/logger"
 	"fmt"
-	"github.com/gofiber/fiber/v3"
-	fiberRecover "github.com/gofiber/fiber/v3/middleware/recover"
 	"runtime/debug"
 	"strings"
+
+	"github.com/gofiber/fiber/v3"
+	fiberRecover "github.com/gofiber/fiber/v3/middleware/recover"
 )
 
 func buildPanicMessage(ctx fiber.Ctx, err any) string {

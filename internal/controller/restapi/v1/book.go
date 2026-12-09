@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 )
 
 func (obj *V1) store(ctx fiber.Ctx) error {
@@ -14,30 +15,46 @@ func (obj *V1) store(ctx fiber.Ctx) error {
 
 	if err := ctx.Bind().Body(&body); err != nil {
 		obj.l.Error(err, "restapi - v1 - store - bind")
-		return errorResponse(ctx, http.StatusBadRequest, "invalid request body")
+		return response.Error(ctx, http.StatusBadRequest, "invalid request body")
 	}
 
 	if err := obj.v.Struct(body); err != nil {
-		return errorResponse(ctx, http.StatusBadRequest, "validation failed: "+err.Error())
+		return response.Error(ctx, http.StatusBadRequest, "validation failed: "+err.Error())
 	}
+
+	file, err := ctx.FormFile("file")
+	if err != nil {
+		return response.Error(ctx, http.StatusBadRequest, "invalid request body")
+	}
+
+	if file.Size == 0 {
+		return response.Error(ctx, http.StatusBadRequest, "file size is zero")
+	}
+
+	fileContent, err := file.Open()
+	if err != nil {
+		return response.Error(ctx, http.StatusBadRequest, "invalid request body")
+	}
+	defer fileContent.Close()
 
 	book := entity.Book{
-		Name: body.Name,
+		Name:     body.Name,
+		FileUUID: uuid.New(),
 	}
 
-	if err := obj.bookUC.Store(ctx.RequestCtx(), book); err != nil {
+	if err = obj.bookUC.Store(ctx.Context(), book, file.Size, fileContent); err != nil {
 		obj.l.Error(err, "restapi - v1 - store")
-		return errorResponse(ctx, http.StatusInternalServerError, "failed to store book")
+		return response.Error(ctx, http.StatusInternalServerError, "failed to store book")
 	}
 
-	return ctx.Status(http.StatusCreated).JSON(nil)
+	return response.Result(ctx, nil)
 }
 
 func (obj *V1) list(ctx fiber.Ctx) error {
 	books, err := obj.bookUC.List(ctx.RequestCtx())
 	if err != nil {
 		obj.l.Error(err, "restapi - v1 - list")
-		return errorResponse(ctx, http.StatusInternalServerError, "failed to list books")
+		return response.Error(ctx, http.StatusInternalServerError, "failed to list books")
 	}
 
 	resp := make([]response.Book, 0, len(books))
@@ -45,38 +62,38 @@ func (obj *V1) list(ctx fiber.Ctx) error {
 		resp = append(resp, toBookResponse(b))
 	}
 
-	return ctx.Status(http.StatusOK).JSON(resp)
+	return response.Result(ctx, resp)
 }
 
 func (obj *V1) getByID(ctx fiber.Ctx) error {
 	id := ctx.Params("id")
 	if id == "" {
-		return errorResponse(ctx, http.StatusBadRequest, "id is required")
+		return response.Error(ctx, http.StatusBadRequest, "id is required")
 	}
 
 	book, err := obj.bookUC.GetByID(ctx.RequestCtx(), id)
 	if err != nil {
 		obj.l.Error(err, "restapi - v1 - getByID")
-		return errorResponse(ctx, http.StatusNotFound, "book not found")
+		return response.Error(ctx, http.StatusNotFound, "book not found")
 	}
 
-	return ctx.Status(http.StatusOK).JSON(toBookResponse(book))
+	return response.Result(ctx, toBookResponse(book))
 }
 
 func (obj *V1) update(ctx fiber.Ctx) error {
 	id := ctx.Params("id")
 	if id == "" {
-		return errorResponse(ctx, http.StatusBadRequest, "id is required")
+		return response.Error(ctx, http.StatusBadRequest, "id is required")
 	}
 
 	var body request.UpdateBook
 	if err := ctx.Bind().Body(&body); err != nil {
 		obj.l.Error(err, "restapi - v1 - update - bind")
-		return errorResponse(ctx, http.StatusBadRequest, "invalid request body")
+		return response.Error(ctx, http.StatusBadRequest, "invalid request body")
 	}
 
 	if err := obj.v.Struct(body); err != nil {
-		return errorResponse(ctx, http.StatusBadRequest, "validation failed: "+err.Error())
+		return response.Error(ctx, http.StatusBadRequest, "validation failed: "+err.Error())
 	}
 
 	book := entity.Book{
@@ -86,24 +103,24 @@ func (obj *V1) update(ctx fiber.Ctx) error {
 
 	if err := obj.bookUC.Update(ctx.RequestCtx(), book); err != nil {
 		obj.l.Error(err, "restapi - v1 - update")
-		return errorResponse(ctx, http.StatusInternalServerError, "failed to update book")
+		return response.Error(ctx, http.StatusInternalServerError, "failed to update book")
 	}
 
-	return ctx.Status(http.StatusOK).JSON(nil)
+	return response.Result(ctx, nil)
 }
 
 func (obj *V1) delete(ctx fiber.Ctx) error {
 	id := ctx.Params("id")
 	if id == "" {
-		return errorResponse(ctx, http.StatusBadRequest, "id is required")
+		return response.Error(ctx, http.StatusBadRequest, "id is required")
 	}
 
 	if err := obj.bookUC.Delete(ctx.RequestCtx(), id); err != nil {
 		obj.l.Error(err, "restapi - v1 - delete")
-		return errorResponse(ctx, http.StatusInternalServerError, "failed to delete book")
+		return response.Error(ctx, http.StatusInternalServerError, "failed to delete book")
 	}
 
-	return ctx.Status(http.StatusNoContent).JSON(nil)
+	return response.Result(ctx, nil)
 }
 
 func toBookResponse(b entity.Book) response.Book {

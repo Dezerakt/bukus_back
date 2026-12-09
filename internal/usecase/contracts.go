@@ -4,6 +4,9 @@ package usecase
 import (
 	"bukus/internal/entity"
 	"context"
+	"io"
+
+	"github.com/google/uuid"
 )
 
 //go:generate mockgen -source=contracts.go -destination=./mocks_usecase_test.go -package=usecase_test
@@ -11,7 +14,7 @@ import (
 type (
 	// Book -.
 	Book interface {
-		Store(ctx context.Context, b entity.Book) error
+		Store(ctx context.Context, b entity.Book, fileSize int64, fileContent io.Reader) error
 		List(ctx context.Context) ([]entity.Book, error)
 		GetByID(ctx context.Context, id string) (entity.Book, error)
 		Update(ctx context.Context, b entity.Book) error
@@ -38,5 +41,9 @@ type (
 	UserRepo interface {
 		Store(ctx context.Context, user entity.User) error
 		FindByEmail(ctx context.Context, email string) (entity.User, error)
+	}
+
+	BookStorage interface {
+		Store(ctx context.Context, fileUUID uuid.UUID, fileSize int64, fileContent io.Reader) error
 	}
 )

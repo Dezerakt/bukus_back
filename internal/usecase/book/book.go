@@ -4,23 +4,42 @@ import (
 	"bukus/internal/entity"
 	"bukus/internal/usecase"
 	"context"
+	"fmt"
+	"io"
 )
 
 // UseCase -.
 type UseCase struct {
-	repo usecase.BookRepo
+	repo    usecase.BookRepo
+	storage usecase.BookStorage
 }
 
 // New -.
-func New(r usecase.BookRepo) *UseCase {
+func New(r usecase.BookRepo, s usecase.BookStorage) *UseCase {
 	return &UseCase{
-		repo: r,
+		repo:    r,
+		storage: s,
 	}
 }
 
 // Store -.
-func (obj *UseCase) Store(ctx context.Context, b entity.Book) error {
-	return obj.repo.Store(ctx, b)
+func (obj *UseCase) Store(ctx context.Context, b entity.Book, fileSize int64, fileContent io.Reader) error {
+	err := obj.repo.Store(ctx, b)
+	if err != nil {
+		return fmt.Errorf("%w", err)
+	}
+
+	err = obj.storage.Store(ctx, b.FileUUID, fileSize, fileContent)
+	if err != nil {
+		deleteErr := obj.Delete(ctx, b.ID)
+		if deleteErr != nil {
+			return fmt.Errorf("%w", err)
+		}
+
+		return err
+	}
+
+	return nil
 }
 
 // List -.
